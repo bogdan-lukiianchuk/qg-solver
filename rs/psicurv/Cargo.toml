@@ -1,0 +1,19 @@
+[package]
+name = "psicurv"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+loops = { path = "../loops" }
+kern = { path = "../kern" }
+higgs = { path = "../higgs" }
+fluct = { path = "../fluct" }
+gamma2 = { path = "../gamma2" }
+descent = { path = "../descent", features = ["nodal", "lr"] }
+
+[profile.release]
+opt-level = 3
+debug = false
+
+[profile.test]
+opt-level = 3

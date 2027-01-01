@@ -1,0 +1,6 @@
+//! Time and numbers of the exact loops with corrections: cargo run --release --example spin_time -- solution file [threads]
+use joint::*; use psicurv::{direct::{exact, spin::{self, *}}, own::Own};
+fn main() { let v: Vec<String> = std::env::args().skip(1).collect(); let text = std::fs::read_to_string(&v[0]).unwrap(); let nt = v.get(1).map_or(1, |x| x.parse().unwrap()); let (o, a) = Own::cubed(text.lines().next().unwrap().trim()); let w = o.wt; let p = o.point(a, w); let net = (2, 2);
+    let ms = [0.15, 0.8, 4., 20., 100., 600.]; let l = |x: f64| -> Vec<(f64, f64)> { ms.iter().enumerate().map(|(i, m)| (x * (1. - 0.3 * i as f64), *m)).collect() }; let f = exact::Act { z: l(-0.03) };
+    for (name, s) in [("tree", Act::default()), ("Z and Y", Act { z: l(0.02), y: l(0.03) })] { let t = std::time::Instant::now(); let x = spin::loops_of(&p, &s, (true, true), 0.9, TOP + 0.9, net, nt); println!("ψ {name}: {:.2} s {:+.8?}", t.elapsed().as_secs_f64(), x); }
+    let t = std::time::Instant::now(); let x = exact::loops_of(&p, &f, (true, true), 0.9, TOP + 0.9, net, nt); println!("phi: {:.2} s {:+.8?}", t.elapsed().as_secs_f64(), x); let t = std::time::Instant::now(); println!("fields: {:+.8} {:+.8?} {:.2} s", exact::field_of(&p, &f, 0.9, TOP + 0.9, net, nt), spin::field_of(&p, &Act { z: l(0.02), y: l(0.03) }, 0.9, TOP + 0.9, net, nt), t.elapsed().as_secs_f64()); }

@@ -1,0 +1,18 @@
+[package]
+name = "ray"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+fluct = { path = "../fluct" }
+inner = { path = "../inner" }
+joint = { path = "../joint" }
+loops = { path = "../loops" }
+psicurv = { path = "../psicurv" }
+
+[profile.release]
+opt-level = 3
+debug = false
+
+[profile.test]
+opt-level = 3

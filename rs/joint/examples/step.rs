@@ -1,0 +1,7 @@
+//! Time of a solve_woven step by parts: loop parts, sources, solution. cargo run --release --example step
+use joint::{woven::*, *}; use psicurv::direct::kernel::{Table, FULL, WORN}; use std::time::Instant;
+fn main() {
+    let net = Net { n: 6, nr: 4, na: 5 }; let t = Instant::now(); let cs = cases_by(include_str!("../data/s80.txt").lines().nth(2).unwrap(), net, Net { n: 2, nr: 1, na: 1 }, 4); println!("cases {:.2}", t.elapsed().as_secs_f64()); let t = Instant::now(); let k = kernels(&cs, net, 4); println!("parts {:.2} s, {:.0} MB", t.elapsed().as_secs_f64(), k[0].bytes() as f64 / 1e6); let kit = Kit::new(cs[0].p.a, TOP, 4);
+    let tab = Table::new(TOP * TOP, &|z| [0.1 * z / (1. + z); WORN]); let t = Instant::now(); let mut s = None; for _ in 0..3 { s = Some(k[0].sources(Some((&tab, &FULL)), 4)); } println!("sources {:.3}", t.elapsed().as_secs_f64() / 3.); let s = s.unwrap(); println!("sum {:.16e} {:.16e} {:.16e}", s.two.iter().flatten().flatten().flatten().sum::<f64>(), s.one.iter().flatten().flatten().sum::<f64>(), s.soft[1]);
+    let w = Parts { vertices: true, pair: true, one: One::Whole, ..NONE }; let a = solve(&kit, &cs[0], w, None).unwrap(); let t = Instant::now(); let l = Light::new(&kit, &cs[0], w); println!("response {:.3}", t.elapsed().as_secs_f64()); let t = Instant::now(); let b = l.solve(&cs[0], None).unwrap(); println!("solution {:.4}; y'/y {:.8} {:.8}, eta {:?} {:?}", t.elapsed().as_secs_f64(), a.yuk, b.yuk, a.eta, b.eta);
+}

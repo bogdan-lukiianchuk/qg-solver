@@ -1,0 +1,16 @@
+[package]
+name = "quartic"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+higgs = { path = "../higgs" }
+
+[profile.release]
+opt-level = 3
+debug = false
+lto = "fat"
+codegen-units = 1
+
+[profile.test]
+opt-level = 3

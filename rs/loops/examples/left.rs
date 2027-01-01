@@ -1,0 +1,8 @@
+// What remains inexact in the closed formulas: the parts of S_C and S_D from the tables against closed. left state nodes p1,p2,..
+use loops::{closed::*, flow::strength, func::*, sum::*};
+fn main() {
+    let a: Vec<String> = std::env::args().collect(); let num = |s: &str| -> Vec<f64> { s.trim().split(',').map(|x| x.trim().parse().unwrap()).collect() }; let mut ps = vec![0.]; ps.extend(num(&a[2])); let n = ps.len(); let l = std::fs::read_to_string(&a[1]).unwrap(); let mut q = l.lines().next().unwrap().split_whitespace(); let s: f64 = q.next().unwrap().parse().unwrap(); let v = num(q.next().unwrap()); assert_eq!(v.len(), 2 + 2 * n, "wrong nodes");
+    let f = |k: usize| { let v = &v[2 + k * n..2 + (k + 1) * n]; let c: f64 = v.iter().sum(); Fun::engine(&ps, &(0..n).map(|i| if i == 0 { c } else { c + v[i] }).collect::<Vec<_>>(), 2., 8.) }; let x = State { s, m: s * v[0].abs(), w: v[1], c: f(0), d: f(1), reg: strength() }; let r = x.ready(0., 160.); println!("s {s} a {} w {:.6} clean {}", x.reg, x.w, r.clean);
+    for p in num(&a[3]) { let [c, d] = [1, 0].map(|k| Table::new(p, k, 0., 1., 4).parts(&r, 4)); let (e, b) = (exchange(p, &x, 1.), bubble(p, &x, 1.));
+        println!("p {p}: S_C total {:.1} [{}]; TT loop {:.2} against C^2 {b:.2}; exchange {:.2} against {e:.2} ({:+.1} %); S_D total {:.1} [{}]; exchange {:.2} full {:.2} without D {:.2}", c.iter().sum::<f64>(), c.iter().map(|x| format!("{x:.1}")).collect::<Vec<_>>().join(" "), c[0], c[2], (e / c[2] - 1.) * 100., d.iter().sum::<f64>(), d.iter().map(|x| format!("{x:.1}")).collect::<Vec<_>>().join(" "), d[2], trade(p, &x, 1., true), trade(p, &x, 1., false)); }
+}

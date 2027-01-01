@@ -1,0 +1,24 @@
+[package]
+name = "loops"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+higgs = { path = "../higgs" }
+kern = { path = "../kern" }
+quartic = { path = "../quartic" }
+
+[features]
+# cubes of curvature in the vertices (tables larger by 6 numbers per pair of modes)
+cubes = []
+
+[[example]]
+name = "six"
+required-features = ["cubes"]
+
+[profile.release]
+opt-level = 3
+debug = false
+
+[profile.test]
+opt-level = 3

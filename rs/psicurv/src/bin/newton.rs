@@ -1,0 +1,5 @@
+//! newton K solution added [density] is a check of solver: time of the parts, residual at a known point, solution after a shift of the added term.
+use psicurv::{drive::*, set, solver::*};
+fn main() { let v: Vec<String> = std::env::args().skip(1).collect(); setup(v.get(3).map_or("1", |x| x)); let t = std::cell::Cell::new(std::time::Instant::now()); let lap = || { let x = t.get().elapsed().as_secs_f64(); t.set(std::time::Instant::now()); x }; let mut s = Solver::new(&v[0], 2); println!("engine {:.2} s", lap()); let add = numbers(&set::text(&v[2])); let x = Star { y: state(&v[1]), e: etas(&v[1]) };
+    let _ = s.eta(&x.y); println!("eta {:.4} s", lap()); let r = s.residual(&x, &add).unwrap(); println!("residual {:.2e} eta {:.5?}, {:.2} s", s.size(&r), &r[x.y.len()..], lap()); println!("Jacobian parts {:.2?}", s.probe(&x, &add)); lap();
+    for d in [0., 0.5, -0.5] { let mut a = add.clone(); a[1] += d; match s.solve(&x, &a, 2e-4) { Ok((y, r)) => println!("M_F + {d}: w {:.7} eta {:.5?} residual {r:.1e}, {:.1} s, Jacobians and residuals {:?}", y.y[1], y.e, lap(), s.cost), Err(e) => println!("{d}: {e}, {:.1} s", lap()) } } }

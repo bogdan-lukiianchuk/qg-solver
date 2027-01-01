@@ -1,0 +1,29 @@
+[package]
+name = "descent"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+kern = { path = "../kern" }
+loops = { path = "../loops" }
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+debug = false
+
+[features]
+np16 = []                                                        # more nodes p = 2.8; 3.6; 4.7
+np20 = []                                                        # 1,8; 2,8; 3,0; 3,4; 3,6; 3,9; 4,7
+np24 = []                                                        # nodes np20 and p = 5.1; 6.2; 6.8; 10
+np27 = []                                                        # nodes np20 and p = 5.1; 6.2; 6.8; 10
+np29 = []                                                        # grid up to z = 289
+np17 = []                                                        # and p = 10
+lr = []                                                          # wave tables in losslessly compressed form, insertion separate: three times less memory, s changes without a rebuild
+nodal = []                                                       # C(z), D(z) - by values at the nodes, an equation at each node
+nb13 = []                                                        # 13 functions instead of 9
+
+[lib]
+test = false
+doctest = false

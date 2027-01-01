@@ -1,0 +1,8 @@
+//! Vertex constants at zero momentum of h in the system: without them, separately and together; the vertices in loops are tree-level and corrected. cargo run --release --example start -- solution file line_number [n,nr,na]
+use joint::{woven::*, *}; use psicurv::direct::{kernel::FULL, zero::Start};
+fn main() {
+    let v: Vec<String> = std::env::args().skip(1).collect(); let text = std::fs::read_to_string(&v[0]).unwrap(); let line = text.lines().nth(v[1].parse().unwrap()).unwrap(); let n: Vec<usize> = v.get(2).map_or("10,4,5", |s| s).split(',').map(|x| x.parse().unwrap()).collect(); let net = Net { n: n[0], nr: n[1], na: n[2] }; let nt = 1;
+    let w = Parts { vertices: true, pair: true, one: One::Whole, ..NONE }; let c = cases_by(line, net, Net { n: 2, nr: 1, na: 1 }, nt).remove(0); let k = &kernels(std::slice::from_ref(&c), net, nt)[0]; let kit = Kit::new(c.p.a, TOP, nt); let light = Light::new(&kit, &c, w); let s = Start::new(&c.p, TOP, (6, 8), nt);
+    println!("== D(0) {:.3}; one h: ψ {:+.5} phi {:+.5}; two h: combination {:+.5}", c.d0, s.one[0], s.one[1], s.left());
+       for (name, st) in [("without constants, residue f33(0)", None), ("one and two h", Some(s))] { let mut c = c.clone(); c.start = st; let o = solve_woven(&light, &c, k, &FULL, 10, 2e-5, nt); let a = o.answer.as_ref(); println!("{name:36} vertices in loops tree-level {:+.5}, corrected {} | constant {:+.5}, one h {:+.5}, residual {:.0e}; constants ψ {:+.4} phi {:+.4} combination {:+.4}", o.yuk[0], a.map_or("no".into(), |a| format!("{:+.5}", a.yuk)), a.map_or(0., |a| total(&a.add[1])), a.map_or(0., |a| total(&a.add[4])), o.miss.last().unwrap(), o.start.map_or(0., |s| s.one[0]), o.start.map_or(0., |s| s.one[1]), o.start.map_or(0., |s| s.left())); }
+}

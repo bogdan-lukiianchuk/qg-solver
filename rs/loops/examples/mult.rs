@@ -1,0 +1,18 @@
+// Integrands of the S_C multipliers at zero and S_C itself at small p with modified external C, C', D, D'. mult state nodes file
+use loops::{flow::strength, func::*, sum::*, tt::*};
+fn main() {
+    let a: Vec<String> = std::env::args().collect(); let num = |s: &str| -> Vec<f64> { s.trim().split(',').map(|x| x.trim().parse().unwrap()).collect() }; let mut ps = vec![0.]; ps.extend(num(&a[2])); let n = ps.len(); let l = std::fs::read_to_string(&a[1]).unwrap(); let mut q = l.lines().next().unwrap().split_whitespace(); let s: f64 = q.next().unwrap().parse().unwrap(); let v = num(q.next().unwrap()); assert_eq!(v.len(), 2 + 2 * n, "wrong nodes");
+    let f = |k: usize| { let v = &v[2 + k * n..2 + (k + 1) * n]; let c: f64 = v.iter().sum(); Fun::engine(&ps, &(0..n).map(|i| if i == 0 { c } else { c + v[i] }).collect::<Vec<_>>(), 2., 8.) }; let x = State { s, m: s * v[0].abs(), w: v[1], c: f(0), d: f(1), reg: strength() }; let x = if let Ok(k) = std::env::var("FLAT") { let k = num(&k); State { c: Fun::constant(k[0]), d: Fun::constant(k[1]), ..x } } else { x }; let r = x.ready(0., 60.);
+    let reg = [Reg { f: &x.d, w: x.w, a: 0.5, b: 0.5, reg: x.reg }, Reg { f: &x.c, w: x.w, a: -0.25, b: -0.75, reg: x.reg }]; let mut o = format!("# s {s} m {} w {} C0 {} D0 {} clean {} a {}\n", x.m, x.w, x.c.at(0.), x.d.at(0.), r.clean, x.reg);
+    let mut e: Vec<f64> = ps.iter().map(|p| p * p).filter(|z| *z < 6.2).collect(); e.push(6.3); let g = gauss(24);
+    for w in e.windows(2) { for (t, u) in &g { let z = 0.5 * (w[0] + w[1] + t * (w[1] - w[0])); let wt = 0.5 * u * (w[1] - w[0]); let (c, d) = (x.c.jet(&var(z)), x.d.jet(&var(z))); let (rt, yt) = reg[0].at(z); let (rs, ys) = reg[1].at(z);
+        // derivatives 0..9 of the full A_T, A_S, then C and D, Y_T, Y_S, ghost function
+        let t = var(z); let k = |f: &Jet, a: f64, b: f64| add(&mulk(&t, a * x.w), &mulk(&mul(f, &mul(&t, &t)), b)); let (mut at, mut asc) = (add(&k(&d, 0.5, 0.5), &rt), add(&k(&c, -0.25, -0.75), &rs)); at[0] += 0.5 * x.m; asc[0] += 0.5 * x.m; let mut row = vec![z, wt]; for j in [&at, &asc, &c, &d] { let mut n = 1.; for i in 0..10 { row.push(j[i] * n); n *= (i + 1) as f64; } } let e = x.reg * (-z * z).exp(); row.extend([yt[0], ys[0], 2. * (1. + 2. * z * z) * e / (z + e), yt[1], ys[1]]); o += &(row.iter().map(|x| format!("{x:e}")).collect::<Vec<_>>().join(" ") + "\n"); } }
+    // direct sums as b -> inf
+    if a.len() > 4 { for p in num(&a[4]) { let z = p * p; let (c, d) = (x.c.jet(&var(z)), x.d.jet(&var(z))); let gh = Table::new(p, 1, 0., 1., 4).parts(&r, 4); o += &format!("! {p} {:e} {:e} {:e} {:e}", c[0], z * c[1], d[0], z * d[1]); for dens in [1., 1.7] { o += &format!(" {:e} {:e} {:e} {:e}", loop_c(p, &r, dens), loop_s(p, &r, dens), loops::closed::exchange_full(p, &x, dens), gh[3]); } o += &format!(" {:e}\n", loops::closed::bubble(p, &x, 1.7)); } }
+    // shift from the gauge: the same sums at b = -999 and as b -> inf, by parts
+    if std::env::var("GAUGE").is_ok() { let ib = 4. / (1. - 999.); let q = x.ready(ib, 1e4); for p in num(&a[4]) { let [u, v] = [(ib, &q), (0., &r)].map(|(ib, r)| Table::new(p, 1, ib, 1.7, 6).parts(r, 6)); println!("{p} b = -999: {:.4} {:.4} {:.4} {:.4}; shift {:.4} {:.4} {:.4} {:.4} total {:.4}", u[0], u[1], u[2], u[3], u[0] - v[0], u[1] - v[1], u[2] - v[2], u[3] - v[3], u.iter().sum::<f64>() - v.iter().sum::<f64>()); } }
+    // S_D by parts as b -> inf: TT loop, scalar loop, exchange, ghosts
+    if std::env::var("TENSOR").is_ok() { for p in num(&a[4]) { for dens in [1., 1.7] { let v = Table::new(p, 0, 0., dens, 6).parts(&r, 6); o += &format!("% {p} {dens} {:e} {:e} {:e} {:e}\n", v[0], v[1], v[2], v[3]); } } }
+    std::fs::write(&a[3], o).unwrap();
+}

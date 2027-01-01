@@ -1,0 +1,25 @@
+// The same as conf, for the scalar mode h = nabla nabla sigma - g box sigma / 4 + nabla_a v_b + nabla_b v_a on the background g = e^{2 w} delta; v is transverse and removes the transverse part of div h (gauge tr h = 0, div h = grad). Columns: P K X, action, action with c, norm, -nabla^2. confs order(1|2) of lines v(0|1)
+use loops::{alg::*, cx::*};
+type R = [f64; 4]; type M = [[f64; 4]; 4];
+fn sp(a: &R, b: &R) -> f64 { (0..4).map(|i| a[i] * b[i]).sum() }
+fn main() {
+    let a: Vec<String> = std::env::args().collect(); let two = a[1] == "2"; let vv: f64 = a[3].parse().unwrap(); let mut seed = 5u64; let mut r = move || { seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407); (seed >> 33) as f64 / 2f64.powi(31) * 2. - 1. };
+    let name1 = |m: usize| match m { 1 | 2 | 12 | 13 => 'p', 4 => 'i', 8 => 'o', 5 | 6 => 'o', _ => 'i' }; let name2 = |m: usize| match m { 3 | 12 => '0', 1 | 2 | 13 | 14 => 'p', 4 | 8 | 7 | 11 => 'q', 6 | 9 => '+', _ => '-' };
+    let keys: &[&str] = if two { &K2 } else { &K1 }; let nums = Keys::new(if two { &name2 } else { &name1 }, keys); println!("# {}", keys.join(" "));
+    for _ in 0..a[2].parse::<usize>().unwrap() {
+        let p: R = std::array::from_fn(|_| r()); let k: R = std::array::from_fn(|_| r()); let k1: R = if two { k } else { std::array::from_fn(|i| k[i] + p[i]) }; let legs = [p, p.map(|x| -x), k1.map(|x| -x), k]; let full = if two { 15 } else { 13 };
+        let e = |n: f64, m: usize| -> f64 { match m { 0 => 1., 3 => n * n, _ => n } };
+        // field of the mode: wave mask -> tensor
+        let field = |k: &R| -> [Option<M>; 4] { let kk = sp(k, k); let mk = |f: &dyn Fn(usize, usize) -> f64| -> M { std::array::from_fn(|a| std::array::from_fn(|b| f(a, b))) }; let one = |p: &R| -> M { let x = sp(k, p); let pp = sp(p, p); let j: R = std::array::from_fn(|i| k[i] + p[i]); let jj = sp(&j, &j); let l = sp(&j, p) / jj; let t: R = std::array::from_fn(|i| p[i] - l * j[i]); let v = vv * (2. * x - pp) / jj; mk(&|a, b| -(p[a] * k[b] + p[b] * k[a]) + if a == b { 0.5 * x } else { 0. } + v * (j[a] * t[b] + j[b] * t[a])) }; [Some(mk(&|a, b| k[a] * k[b] - if a == b { 0.25 * kk } else { 0. })), Some(one(&legs[0])), if two { Some(one(&legs[1])) } else { None }, None] };
+        let (g, h) = (field(&legs[2]), field(&legs[3])); let v4 = |m: &M| -> Vec<C4> { (0..16).map(|i| C4::r(m[i / 4][i % 4])).collect() }; let lg = legs.map(|k| k.map(|x| [x; 4]));
+        let run = |c: f64| -> Act { let mut x = ser(); for w in 1..4 { if w & !full == 0 { x[w] = Some((0..16).map(|i| C4::r(if i % 5 == 0 { e(2., w) } else { 0. })).collect()); } } for w in 0..4 { if let Some(m) = &g[w] { x[w | 4] = Some(v4(m)); } if let Some(m) = &h[w] { x[w | 8] = Some(v4(m)); } }
+            if c != 0. { for w in 0..4 { if w & !full != 0 { continue; } let mut o = [[0.; 4]; 4]; for i in 0..4 { for j in 0..4 { if i & j != 0 || (i | j) & !w != 0 { continue; } if let (Some(a), Some(b)) = (&g[i], &h[j]) { for s in 0..4 { for t in 0..4 { o[s][t] += c * e(-2., w ^ i ^ j) * (0..4).map(|d| a[s][d] * b[d][t] + b[s][d] * a[d][t]).sum::<f64>(); } } } } } x[w | 12] = Some(v4(&o)); } } action(&lg, &x, full, &nums) };
+        let (u, v) = (run(0.), run(1.)); let row = |a: &Act| -> Vec<f64> { std::iter::once(a.w[0]).chain(a.c.iter().map(|x| x[0])).chain(a.d.iter().map(|x| x[0])).collect() }; let (u, v) = (row(&u), row(&v)); let wf = full & 3;
+        let mut n = 0.; for i in 0..4 { for j in 0..4 { if i & j == 0 && i | j == wf { if let (Some(a), Some(b)) = (&g[i], &h[j]) { n += (0..4).map(|s| sp(&a[s], &b[s])).sum::<f64>(); } } } }
+        // covariant derivative, without the factor i: mask -> [c][a][b]
+        let cov = |f: &[Option<M>; 4], leg: usize| -> Vec<Option<[M; 4]>> { let mom = |m: usize| -> R { std::array::from_fn(|i| legs[leg][i] + (0..2).filter(|b| m >> b & 1 == 1).map(|b| legs[b][i]).sum::<f64>()) }; let mut o: Vec<Option<[M; 4]>> = vec![None; 4]; for m in 0..4 { let Some(t) = &f[m] else { continue }; let q = mom(m); let d = o[m].get_or_insert([[[0.; 4]; 4]; 4]); for c in 0..4 { for a in 0..4 { for b in 0..4 { d[c][a][b] += q[c] * t[a][b]; } } }
+            for l in 0..2 { if m >> l & 1 == 1 || full >> l & 1 == 0 { continue; } let p = &legs[l]; let pt: R = std::array::from_fn(|b| sp(p, &t[b])); let d = o[m | 1 << l].get_or_insert([[[0.; 4]; 4]; 4]); for c in 0..4 { for a in 0..4 { for b in 0..4 { d[c][a][b] += -2. * p[c] * t[a][b] - p[a] * t[c][b] - p[b] * t[c][a] + if c == a { pt[b] } else { 0. } + if c == b { pt[a] } else { 0. }; } } } } } o };
+        let (dg, dh) = (cov(&g, 2), cov(&h, 3)); let mut b2 = 0.; for i in 0..4 { for j in 0..4 { if i & j != 0 || (i | j) & !wf != 0 { continue; } if let (Some(x), Some(y)) = (&dg[i], &dh[j]) { b2 -= e(-2., wf ^ i ^ j) * (0..4).map(|c| (0..4).map(|s| sp(&x[c][s], &y[c][s])).sum::<f64>()).sum::<f64>(); } } }
+        println!("{} {} {} {} {} {n} {b2}", sp(&p, &p), sp(&k, &k), sp(&k, &p), u.iter().map(|x| format!("{x:e}")).collect::<Vec<_>>().join(" "), v.iter().zip(&u).map(|(v, u)| format!("{:e}", v - u)).collect::<Vec<_>>().join(" "));
+    }
+}

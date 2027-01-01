@@ -1,0 +1,7 @@
+[build]
+rustflags = ["-C", "target-cpu=native"]
+
+# as for the shipped s = 0 points: 58 nodes, 16 nodes in the condition at zero
+[env]
+QG_NP = "58"
+QG_NEAR = "16"

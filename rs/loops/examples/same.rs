@@ -1,0 +1,2 @@
+use loops::sum::*;
+fn main() { let dir = std::env::args().nth(1).unwrap(); let ib = 4. / (1. - 999.); for (p, w) in [(0.02, 0usize), (0.3, 0), (0.9, 1), (1.4, 1)] { let i = std::time::Instant::now(); let a = Table::cached(&dir, p, w, ib, 1., 4); let e = i.elapsed().as_secs_f64(); let b = Table::new(p, w, ib, 1., 6); println!("p {p} wave {w}: reading {e:.1} s, calculation {:.1} s, largest difference {:.1e}", i.elapsed().as_secs_f64() - e, a.differ(&b)); } }

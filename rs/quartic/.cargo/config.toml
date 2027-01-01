@@ -1,0 +1,3 @@
+# fast kernels amp and roots; build and run from the rs/quartic folder
+[build]
+rustflags = ["-C", "target-cpu=native"]

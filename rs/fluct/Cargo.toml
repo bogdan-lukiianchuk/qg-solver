@@ -1,0 +1,22 @@
+[package]
+name = "fluct"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+descent = { path = "../descent" }
+gamma2 = { path = "../gamma2" }
+higgs = { path = "../higgs" }
+kern = { path = "../kern" }
+loops = { path = "../loops" }
+
+[profile.release]
+opt-level = 3
+debug = false
+
+[profile.test]
+opt-level = 3
+
+[lib]
+test = false
+doctest = false

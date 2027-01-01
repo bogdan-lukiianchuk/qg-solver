@@ -1,0 +1,5 @@
+// probe: S_D of gravitons at large p against 10 J; C and D fall off
+use loops::{func::*, sum::*};
+fn main() { let a: Vec<String> = std::env::args().collect(); let ib = -4e-9; let ps: Vec<f64> = a[1].split(',').map(|x| x.parse().unwrap()).collect(); let dens: f64 = a[2].parse().unwrap();
+    let st = [(1., 0., 0.3, 0., 0., 1.), (0., 0., 0.4, 0., 0., 2.), (1., -0.1, 0.3, 0., 0., 1.), (0.3, 0.1, 0.3, 0., 0., 2.), (0.5, -0.1, 0.3, 0.15, 0.2, 1.), (0., 0., 0.3, 0.2, -0.05, 2.)];   // C and D = c / (1 + z / 1.5)
+    for p in ps { let z = p * p; let t = std::time::Instant::now(); let tb = Table::new(p, 0, ib, dens, 6); for (i, (s, m, w, c, d, reg)) in st.iter().enumerate() { let x = State { s: *s, m: *m, w: *w, c: Fun { pole: vec![(1.5, *c)], ..Fun::constant(0.) }, d: Fun { pole: vec![(1.5, *d)], ..Fun::constant(0.) }, reg: *reg }; let r = x.ready(ib, (2. * p + 8.).powi(2)); let v: f64 = tb.parts(&r, 6).iter().sum(); println!("{i} {p} {:.6} {:.6} {:.6}", v, v + 10. * r.mf() / z, r.tilt()); } eprintln!("p {p}: {:.0} s", t.elapsed().as_secs_f64()); } }
