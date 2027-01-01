@@ -7,10 +7,11 @@ pub mod cx;
 #[path = "grad.rs"]
 mod grad;
 pub use grad::Slope;
+#[path = "simd.rs"]
+mod simd;
+use simd::*;
 use crate::{num::*, tables::*};
-use std::{arch::x86_64::*, fs::File, io::Read, path::{Path, PathBuf}, sync::atomic::{AtomicUsize, Ordering}, time::Instant};
-#[cfg(not(all(target_feature = "avx2", target_feature = "fma")))]
-compile_error!("AVX2 and FMA are needed: build from the project folder, where .cargo/config.toml sets target-cpu=native");
+use std::{fs::File, io::Read, path::{Path, PathBuf}, sync::atomic::{AtomicUsize, Ordering}, time::Instant};
 
 pub const NB: usize = if cfg!(feature = "nodal") { crate::flow::count(option_env!("QG_NB"), crate::flow::NP) } else if cfg!(feature = "nb13") { 13 } else { 9 };  // functions in the set for C(z) and D(z); nodal - one per node
 pub const NC: usize = 3 + 2 * NB;                                // 1, u, w, C, D
@@ -694,7 +695,7 @@ pub fn micro(e: &Engine, c: Case) {
         let mut r = [[0f64; NW]; GR];
         unsafe {
             std::hint::black_box(point::<4>(x, 1., &cs, &mut r));  // cache warm-up
-            let mut m = |k: usize, f: &mut dyn FnMut()| { _mm_lfence(); let t0 = _rdtsc(); f(); _mm_lfence(); best[k] = best[k].min(_rdtsc() - t0); };
+            let mut m = |k: usize, f: &mut dyn FnMut()| { let t0 = ticks(); f(); best[k] = best[k].min(ticks() - t0); };
             m(0, &mut || contract::<4>(x.as_ptr(), &cs, &mut a));
             m(1, &mut || { std::hint::black_box(weights(std::array::from_fn(|n| &a[n]), &mut g)); });
             m(2, &mut || dots::<4>(x.as_ptr().add(TA), &g, &mut t));
@@ -705,7 +706,7 @@ pub fn micro(e: &Engine, c: Case) {
         }
         std::hint::black_box((&t, &r));
     } }
-    println!("cycles per point, 4 states: contraction {}, 10x10 matrices {} (one inversion of four {}), products with Y {}, all {}", best[0], best[1], best[4], best[2], best[3]);
+    println!("{TICK} per point, 4 states: contraction {}, 10x10 matrices {} (one inversion of four {}), products with Y {}, all {}", best[0], best[1], best[4], best[2], best[3]);
 }
 
 /// One point from table row x (layout row) and insertion v at the set functions themselves: expanded layout, ranks, common rows.

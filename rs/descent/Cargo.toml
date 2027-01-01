@@ -13,6 +13,9 @@ lto = "fat"
 codegen-units = 1
 debug = false
 
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(plain_simd)"] }
+
 [features]
 np16 = []                                                        # more nodes p = 2.8; 3.6; 4.7
 np20 = []                                                        # 1,8; 2,8; 3,0; 3,4; 3,6; 3,9; 4,7
