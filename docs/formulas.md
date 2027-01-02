@@ -78,7 +78,7 @@ Commands are written for Bash and start in the folder of the crate named, becaus
 
     −1920π²·(z + ε)·D′ = g(z),   ε = −(1/32π²)·∫z²dz·[ (5/3)·Y_T/A_T² + (1/12)·Y_S/A_S² ]
 
-At each s the solutions form a line; the distinguished point is the one where μ = Re g(−ε) = 0. The second condition is S_C(0) = 0; how to impose it, see 2.2.
+g still contains D′(z) at z ≠ 0, so the equation is singular not at z = −ε but at a nearby point z*, see 2.4. At each s the solutions form a line; the distinguished point is the one that is regular at z*. The second condition is S_C(0) = 0; how to impose it, see 2.2.
 
 In 2.1 and 2.2: κ_T = m + wP + DP², κ_S = m − wP/2 − (3/2)CP² (these are 2A_T and 2A_S), r_i = κ_i(P) − κ_i(z), y_i = 4r_i − 2z·r_i′ (y = 2Y), n_T = 5, n_S = 1, h_T = −5/6, h_S = 5/6. Everything is for b → ∞; the program computes at b = −999.
 
@@ -386,6 +386,51 @@ Two exact relations follow from one and the same M_F: the 1/z pole of S_D is −
 
 **Warning.** S_C near zero must not be fitted with the functions 1, z, z·ln z, z², …: on the solutions the fit returns S_C(0) ≈ 0 while the actual value can differ by ≈ 10–20. Use `loops::zero::full`.
 
+### 2.4. The point where the equation for D is singular
+
+[derived] S_D contains D′ at the external momentum at every z, not only at zero:
+
+    S_D(z) = 1920π²·ε(z)·D′(z) + (terms without D′(z)),     −1920π²·[z + ε(z)]·D′ = (terms without D′(z))
+
+    ε(z) = −(z/8π²)·∫k dk·[ κ_T(x)·Y_T/A_T² + κ_S(x)·Y_S/A_S² ],   x = k/z
+
+    κ_T = 5/32 − 5c/16 − 5x/96 + 77x²/576 − x³/96 + r·(x − 4)(6x² − 41x − 12)/576
+    κ_S = 1/32 − c/16 + x/192 − x²/1152 + r·(x² + 20x + 12)/1152
+    r = √(1 − 4/x) for x > 4 and for x < 0 (z < 0),   r = 0 for 0 < x < 4
+
+- D′(z) enters through the rows D[z,z] and D[K′,z,z] = (D[K′,z] − D′(z))/(K′ − z) of the second-order vertices. The angular integral is exact; the pole at K′ = z is a principal value, because the rest of D[K′,z,z] does not contain D′(z).
+- At large x κ_T = 5x/12 − 5/48 − 5c/16 − 25/(72x) − …, κ_S = x/48 + 1/192 − c/16 − 17/(288x) − …. The three orders give 1920π²·ε(z) = 1920π²ε + Gᴰ·z + Y_G·z² + …, with ε of section 2 and Gᴰ, Y_G of 2.3. These were derived separately, so this is a check of both (test `bend` in `rs/loops/src/sum.rs`).
+- **The singular point** is the root z* of z + ε(z) = 0, and the condition on D is regularity there. Since ε(z) − ε has the sign of Gᴰ·z, z* ≠ −ε.
+- **Why the condition cannot stand at −ε.** On any solution g(z) = S_D − 1920π²ε·D′ equals −1920π²(z + ε)·D′. Hence g(−ε) = 0 wherever D′(−ε) is finite, for every member of the line: it selects nothing. A program that continues a fit of g from z > 0 to −ε still sees the pole at z* between them, and for this reason gave points close to the right ones.
+
+| `line2.st`, s | 0 | 0.0005 | 0.0020 | 0.0041 | 0.0111 |
+|---|---|---|---|---|---|
+| ε | ≈ −0.085 | ≈ −0.083 | ≈ −0.075 | ≈ −0.063 | ≈ +0.016 |
+| z* | ≈ 0.061 | ≈ 0.059 | ≈ 0.055 | ≈ 0.047 | ≈ −0.014 |
+| z*/(−ε) | 0.72 | 0.72 | 0.73 | 0.75 | 0.88 |
+
+On `line1.st` z*/(−ε) is from 1.00 to 1.05. Command: `cd rs/loops && cargo run --release --example root -- ../higgs/data/line2.st 2 6`.
+
+**What it changes in the solutions.**
+
+- ε < 0: nothing. C and D are smooth functions by construction, so a solution of the equations on z ≥ 0 is regular at z* too. On the first solution of `line2.st` the remainder of S_D at p = √z* is ≈ 0.7 against 292 of matter, as at the neighbouring momenta.
+- ε > 0: the point moves, because z* < 0 is reached by continuation. `loops --exact 1` (default) imposes the condition at z*; `--exact 0` does it at −ε as before. a = 1, |u| and the tail free, 41 external momenta from p = 0.05:
+
+| s | condition, edge of the fit window | w | C(0) | D(0) |
+|---|---|---|---|---|
+| 0.351 | `line1.st` | ≈ −0.00390 | ≈ 0.1440 | ≈ −0.0034 |
+| | −ε, sharp (`--exact 0`) | ≈ −0.00399 | ≈ 0.1456 | ≈ −0.0036 |
+| | z*, sharp | ≈ −0.00400 | ≈ 0.1458 | ≈ −0.0036 |
+| | −ε, smooth | ≈ −0.00406 | ≈ 0.1469 | ≈ −0.0037 |
+| | z*, smooth (`--exact 1`) | ≈ −0.00407 | ≈ 0.1471 | ≈ −0.0038 |
+| 0.27 | `line1.st` | ≈ −0.00518 | ≈ 0.1172 | ≈ −0.0021 |
+| | −ε, sharp (`--exact 0`) | ≈ −0.00549 | ≈ 0.1205 | ≈ −0.0024 |
+| | −ε, smooth | ≈ −0.00551 | ≈ 0.1207 | ≈ −0.0024 |
+| | z*, smooth (`--exact 1`) | ≈ −0.00558 | ≈ 0.1214 | ≈ −0.0024 |
+
+- The place of the condition is worth 0.3–1.4 % of w, the edge of the window in the fit of g up to 1.9 %. The whole spread, up to 8 % in w and 13 % in D(0) against the shipped lines, is the accuracy of the continuation to z < 0, not of the equations on z ≥ 0.
+- The edge of the window is smooth with `--exact 1`. With a sharp edge the residue jumps when a momentum enters the window together with ε (at ε = 0.06 the momentum 0.6), and Newton does not converge there.
+
 ## 3. Contribution to S_C
 
 [derived; valid for any s, w, C(z), D(z)] All three loops are in closed form. Measure d⁴q/π², Σ is the sum over q′ = q + p and q − p, F[a,b] = (F(a) − F(b))/(a − b).
@@ -577,7 +622,8 @@ The line with a = 2 ends near s ≈ 0.012. At s = 0 without η, w depends weakly
 
 - C(0) for a = 1.3–1.5 is the least reliable number of the table.
 - The line passes through ε = 0 between a = 1 and 1.3 and again between 1.5 and 2.
-- At ε < 0 the condition μ = 0 is smoothness of D at the point z = |ε|. At ε > 0 the solution is smooth on z ≥ 0 for any μ, and the condition means smoothness at z = −ε, i.e. at timelike momentum. This continues the same condition, but there is no separate derivation that it is the one needed at ε > 0.
+- At ε < 0 the condition is smoothness of D at the singular point z* > 0 (2.4). At ε > 0 the solution is smooth on z ≥ 0 for any member of the line, and the condition means smoothness at z* < 0, i.e. at timelike momentum. This continues the same condition, but there is no separate derivation that it is the one needed at ε > 0. The shipped points with ε > 0 were found with the condition at z = −ε.
+- The smallest 1 + z·D/w on the first solution of `line2.st` is ≈ 0.061 at p = 2.6k. This is with the subtraction of 10J = +2.1; without it D falls as ln p and the same quantity reaches zero at p/k ≈ 200 [estimate: the law of section 5 continued from p = 17k].
 
 **How to reproduce.** Rates of the Yukawa, quartic and gauge couplings and η at the points:
 
@@ -957,6 +1003,20 @@ The first row is y′/y itself; the other rows are **shifts** of y′/y relative
 | uncertainty from the constant y − ψ − ½ϕ | 0.008 | 0.003 | 0.001 | 0.0002 | 0.0003 |
 
 The last row is the "measure of inaccuracy" printed by the program; it is not the whole error.
+
+**What the first row is made of.** `cd rs/inner && cargo run --release --example share -- data/own80.txt` splits it by mode and by the momentum of the graviton line, and repeats it with the rate Ṙ of the regulator alone:
+
+| D(0) | 1 | 1.25 | 1.5 | 1.8 | 2.1 |
+|---|---|---|---|---|---|
+| spin 2, \|q\| < k | +0.0152 | +0.0122 | +0.0102 | +0.0085 | +0.0074 |
+| spin 2, \|q\| > k | +0.0004 | +0.0002 | +0.0002 | +0.0001 | +0.0001 |
+| scalar, \|q\| < k | −0.0313 | −0.0275 | −0.0250 | −0.0230 | −0.0216 |
+| scalar, \|q\| > k | +0.0258 | +0.0235 | +0.0217 | +0.0202 | +0.0192 |
+| **sum = y′/y without corrections** | +0.0101 | +0.0084 | +0.0071 | +0.0059 | +0.0051 |
+| the same with the rate Ṙ instead of Ẏ | −0.0790 | −0.0605 | −0.0499 | −0.0430 | −0.0389 |
+
+- y′/y is the remainder of a cancellation inside the scalar mode: each of its two parts is 2.5–4 times larger than the answer. An error of 10 % in the scalar line below k changes y′/y by 0.002–0.003.
+- **The sign depends on the choice of the rate.** With Ṙ, which the flow equation has at fixed vertices, y′/y is negative on all nine solutions. The choice of Ẏ rests on the argument of section 13 and on the agreement of η_h from different vertices, not on a derivation.
 
 More complete closures change the answer by amounts comparable with y′/y itself:
 
