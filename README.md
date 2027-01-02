@@ -30,7 +30,8 @@ Formulas, their derivations and the accuracy of every number are in [docs/formul
 
 - Rust (tested with 1.100) and git. There are no external crates.
 - x86-64 with AVX2 and FMA is the main platform. ARM is supported by the same code without the special
-  instructions: it passes the build check for Apple Silicon but has not been run there.
+  instructions: on Linux aarch64 (a container on an Apple M5 Max, Rust 1.99) all tests pass and the table of
+  section 14 of the formulas is reproduced. On macOS itself only the build has been checked.
 - For x86-64 without AVX2 and FMA, set `RUSTFLAGS="--cfg plain_simd"`. This is slow.
 
 ## Quick start

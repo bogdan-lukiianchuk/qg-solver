@@ -138,6 +138,8 @@ impl Ready<'_> {
     pub fn slope(&self, z: f64) -> f64 { self.x.d.jet(&var(z))[1] }
     /// Shift of the singular point: at zero -1920 pi^2 z D' = S_D turns into -1920 pi^2 (z + eps) D' = g(z), because S_D itself contains D'(z) (D stands between the Ric tensors, the connection of the wave shifts its argument). eps = -1/(32 pi^2) int z^2 dz (5/3 Y_T / A_T^2 + 1/12 Y_S / A_S^2), A are the denominators.
     pub fn eps(&self) -> f64 { assert!(self.ib.abs() < 0.04, "eps is derived for the gauge tr h = 0"); -self.line(|z| { let (k, _) = self.kin(z); let a = [k[0] + self.rho[0].at(z), k[1] + self.rho[1].at(z)]; z * z * (5. / 3. * self.y[0].at(z) / (a[0] * a[0]) + self.y[1].at(z) / (12. * a[1] * a[1])) }) / (32. * std::f64::consts::PI.powi(2)) }
+    /// The coefficient of D'(z) in S_D at any z, over 1920 pi^2 (Bend::at); at z = 0 it is eps.
+    pub fn bend(&self) -> Bend { assert!(self.ib.abs() < 0.04, "eps is derived for the gauge tr h = 0"); let g = gauss(24); let at = [0., 0.05, 0.2, 0.5, 1., 1.6, 2.4, 3.6, TOP].windows(2).flat_map(|e| g.iter().map(move |(t, q)| (e[0] + (e[1] - e[0]) * (t + 1.) / 2., q * (e[1] - e[0]) / 2.))).map(|(z, q)| { let (k, _) = self.kin(z); let v = |i: usize| q * self.y[i].at(z) / (k[i] + self.rho[i].at(z)).powi(2); (z, v(0), v(1)) }).collect(); Bend { at, c: 0.5 * (1. - self.x.s) } }
     /// M_F of gravitons and ghosts by one integral (derivation on S^4 - descent::mf): 3 int dz [h Y/k - z n Y g/k^2] over the branches, k = 2A is the denominator, g = dk/dR on the sphere, n = 5 and 1, h is the R term in the heat kernel. Through it, not through the pole 1/p^2 of the sums themselves: the estimate of the pole from momenta 0.02-0.05 is noisy, and in S_D the error enters as 10/p^2.
     pub fn mf(&self) -> f64 {
         let x = self.x; let b = 4. / self.ib - 1.; let t = 1. / (1. + 3. / (b * b)); let up = 2. * t / 3.; let (c0, d0) = (x.c.at(0.), x.d.at(0.)); let ins = 0.5 * (1. - x.s) * x.w;
@@ -239,9 +241,29 @@ impl Table {
 /// Couplings: m = s |u|, w, C(z), D(z), s and the factor of the regulator reg in P = z + reg e^{-z^2}.
 #[derive(Clone)]
 pub struct State { pub s: f64, pub m: f64, pub w: f64, pub c: Fun, pub d: Fun, pub reg: f64 }
+/// S_D contains D'(z) at the external momentum: S_D = 1920 pi^2 eps(z) D'(z) + terms without D'(z), so the equation is -1920 pi^2 (z + eps(z)) D' = (terms without D'), and its singular point is the root of z + eps(z) = 0, not z = -eps(0) (docs/formulas.md, 2.4). at - points k, weights times Y / A^2 of spin 2 and of the scalar; c = (1 - s) / 2.
+pub struct Bend { at: Vec<(f64, f64, f64)>, c: f64 }
+impl Bend {
+    /// Kernels of spin 2 and of the scalar: the rows D[z,z] and D[K',z,z] of the second-order vertices after the exact integral over the angle, x = k / z. The pole at K' = z is taken as the principal value: the rest of D[K',z,z] = (D[K',z] - D'(z)) / (K' - z) does not contain D'(z). The root is real outside 0 < x < 4, inside it is dropped. Far from zero the two parts cancel, there the series in 1 / x is used.
+    fn kernel(&self, x: f64) -> [f64; 2] { let c = self.c; if x.abs() > 60. { let y = 1. / x; return [5. / 12. * x - 5. / 48. - 5. / 16. * c - y * (25. / 72. + y * (37. / 96. + 11. / 16. * y)), x / 48. + 1. / 192. - c / 16. - y * (17. / 288. + y * (19. / 192. + 23. / 96. * y))]; }
+        let r = if x > 0. && x < 4. { 0. } else { (1. - 4. / x).sqrt() }; [5. / 32. - 5. / 16. * c + x * (-5. / 96. + x * (77. / 576. - x / 96.)) + r * (x - 4.) * (x * (6. * x - 41.) - 12.) / 576., 1. / 32. - c / 16. + x * (1. / 192. - x / 1152.) + r * (x * (x + 20.) + 12.) / 1152.] }
+    /// eps(z) = -z / (8 pi^2) int k dk [kernel_T(k / z) Y_T / A_T^2 + kernel_S(k / z) Y_S / A_S^2]; of either sign of z.
+    pub fn at(&self, z: f64) -> f64 { let q = 8. * std::f64::consts::PI.powi(2); if z == 0. { return -self.at.iter().map(|(k, t, s)| k * k * (5. / 12. * t + s / 48.)).sum::<f64>() / q; } -z * self.at.iter().map(|(k, t, s)| { let f = self.kernel(k / z); k * (f[0] * t + f[1] * s) }).sum::<f64>() / q }
+    /// Root of z + eps(z) + shift = 0 nearest to zero along the way from -eps(0) - shift; None - not found between -1 and 1.
+    pub fn turn(&self, shift: f64) -> Option<f64> { let f = |z: f64| z + self.at(z) + shift; let f0 = f(0.); if f0 == 0. { return Some(0.); } let h = -f0.signum() * 0.002; let (mut a, mut b) = (0., h); while f(b) * f0 > 0. { a = b; b += h; if b.abs() > 1. { return None; } } for _ in 0..60 { let m = 0.5 * (a + b); if f(m) * f0 > 0. { a = m } else { b = m } } Some(0.5 * (a + b)) }
+}
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// The coefficient of D' in S_D: eps at zero; its slope and curvature there are the coefficients of z D' and z^2 D' of the expansion (docs/formulas.md, 2.3: G^D and Y_G), which were derived without it; the two forms of the kernel meet at x = 60; the root of z + eps(z) is not -eps.
+    #[test]
+    fn bend() {
+        for s in [0., 0.3, 1.] { let f = |c: f64, d: f64| Fun { c, pole: vec![(1.5, d)], l: 8., h: 0.05, ..Default::default() }; let x = State { s, m: 0., w: 0.03, c: f(0.05, 0.2), d: f(0.002, -0.02), reg: 1. }; let r = x.ready(0., 60.); assert!(r.clean); let b = r.bend(); let c = 0.5 * (1. - s); let rate = 1920. * std::f64::consts::PI.powi(2);
+            let v = |z: f64| { let (_, _, at, as_, yt, ys) = r.four(z); [yt / (at * at), ys / (as_ * as_)] }; let g = r.line(|z| { let v = v(z); 0.5 * z * ((50. + 150. * c) * v[0] + (30. * c - 2.5) * v[1]) }) / rate; let y = r.line(|z| { let v = v(z); 0.5 * (500. / 3. * v[0] + 85. / 3. * v[1]) }) / rate;
+            assert!((b.at(0.) / r.eps() - 1.).abs() < 1e-12); let h = 1e-3; let (p, q) = (b.at(h) - b.at(0.), b.at(-h) - b.at(0.)); let (one, two) = ((p - q) / (2. * h), (p + q) / (2. * h * h)); assert!((one / g - 1.).abs() < 2e-3, "{s}: {one} {g}"); assert!((two / y - 1.).abs() < 0.05, "{s}: {two} {y}");
+            for (i, (a, b)) in b.kernel(60. * (1. - 1e-9)).iter().zip(b.kernel(60. * (1. + 1e-9))).enumerate() { assert!((a / b - 1.).abs() < 1e-7, "{i}: {a} {b}"); }
+            let t = b.turn(0.).unwrap(); assert!((t + b.at(t)).abs() < 1e-12); assert!((t / -r.eps() - 1.).abs() > 0.1, "{s}: root {t}, -eps {}", -r.eps()); }
+    }
     fn one(x: f64) -> R4 { [x; L] }
     fn some() -> [R4; 4] { std::array::from_fn(|a| std::array::from_fn(|l| [0.7, -0.4, 0.9, 0.3][a] + 0.2 * l as f64 * [1., -0.5, 0.3, 0.8][a])) }
     /// Flat Hessian: TT - w z / 2 + D z^2 / 2, scalar - -(w z + 3 C z^2) norm / 4, there are no off-diagonal elements.
