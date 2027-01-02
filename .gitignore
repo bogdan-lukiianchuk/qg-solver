@@ -16,6 +16,8 @@ desktop.ini
 
 # ---------- Rust ----------
 target/
+# times of one computer
+rs/test-times.tsv
 
 # ---------- Python ----------
 __pycache__/
